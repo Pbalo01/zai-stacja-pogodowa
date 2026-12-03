@@ -1,8 +1,9 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { ToastRegion } from '../toast/ToastRegion'
 
 export function Layout() {
-  const { isLoggedIn, logout, notice, dismissNotice } = useAuth()
+  const { isLoggedIn, logout } = useAuth()
   const navigate = useNavigate()
 
   async function handleLogout() {
@@ -45,14 +46,7 @@ export function Layout() {
           )}
         </div>
       </header>
-      {notice && (
-        <div className="notice" role="alert">
-          <p>{notice}</p>
-          <button type="button" className="button button-secondary" onClick={dismissNotice}>
-            Zamknij
-          </button>
-        </div>
-      )}
+      <ToastRegion />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>

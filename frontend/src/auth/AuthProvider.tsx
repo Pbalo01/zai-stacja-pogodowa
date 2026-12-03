@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiRequest, setUnauthorizedHandler } from '../api/client'
 import type { LoginResponse } from '../api/types'
+import { useToast } from '../toast/useToast'
 import { AuthContext, type AuthContextValue } from './context'
 import { readToken, writeToken } from './tokenStorage'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(readToken)
-  const [notice, setNotice] = useState<string | null>(null)
+  const { showToast } = useToast()
 
   const storeToken = useCallback((value: string | null) => {
     writeToken(value)
@@ -16,10 +17,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       storeToken(null)
-      setNotice('Sesja wygasła lub token jest nieważny. Zaloguj się ponownie.')
+      showToast('Sesja wygasła. Zaloguj się ponownie.', 'warning')
     })
     return () => setUnauthorizedHandler(null)
-  }, [storeToken])
+  }, [storeToken, showToast])
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -28,9 +29,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { username, password },
       })
       storeToken(result.accessToken)
-      setNotice(null)
+      showToast('Zalogowano pomyślnie.', 'success')
     },
-    [storeToken],
+    [storeToken, showToast],
   )
 
   const logout = useCallback(async () => {
@@ -39,13 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (current) {
       await apiRequest('/api/auth/logout', { method: 'POST', token: current, handleUnauthorized: false }).catch(() => undefined)
     }
-  }, [token, storeToken])
-
-  const dismissNotice = useCallback(() => setNotice(null), [])
+    showToast('Wylogowano.', 'success')
+  }, [token, storeToken, showToast])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ token, isLoggedIn: token !== null, notice, login, logout, dismissNotice }),
-    [token, notice, login, logout, dismissNotice],
+    () => ({ token, isLoggedIn: token !== null, login, logout }),
+    [token, login, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

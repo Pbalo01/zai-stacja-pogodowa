@@ -34,3 +34,24 @@ export interface LoginResponse {
   tokenType: 'Bearer'
   expiresIn: number
 }
+
+export interface SeriesInput {
+  name: string
+  minValue: number
+  maxValue: number
+  color: string
+  icon: string | null
+  unit: string | null
+}
+
+export interface Sensor {
+  id: number
+  name: string
+  seriesId: number
+  createdAt: string
+  lastMeasurementAt: string | null
+}
+
+export interface SensorCreated extends Sensor {
+  apiKey: string
+}

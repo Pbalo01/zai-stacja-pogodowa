@@ -23,3 +23,9 @@ export function formatDateTime(iso: string): string {
 export function formatWithUnit(value: number, unit: string | null): string {
   return unit ? `${formatValue(value)} ${unit}` : formatValue(value)
 }
+
+const plainNumberFormat = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 6 })
+
+export function formatNumber(value: number): string {
+  return plainNumberFormat.format(value)
+}

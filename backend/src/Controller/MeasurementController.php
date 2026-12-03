@@ -9,7 +9,6 @@ use App\Exception\ValidationProblemException;
 use App\Http\IsoDateTime;
 use App\Repository\MeasurementRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\InputBag;
@@ -60,18 +59,9 @@ final class MeasurementController extends AbstractController
         #[ValueResolver('sensor_api_key')] Sensor $sensor,
         #[MapRequestPayload] MeasurementInput $input,
         EntityManagerInterface $em,
-        LoggerInterface $sensorLogger,
     ): JsonResponse {
         $series = $sensor->getSeries();
         if (!$series->accepts($input->value)) {
-            $sensorLogger->warning('Odrzucono wynik {value} czujnika #{sensor}: poza przedziałem [{min}, {max}] serii #{series}.', [
-                'value' => $input->value,
-                'sensor' => $sensor->getId(),
-                'series' => $series->getId(),
-                'min' => $series->getMinValue(),
-                'max' => $series->getMaxValue(),
-            ]);
-
             throw new ValidationProblemException('value', sprintf(
                 'Wartość %s jest spoza przedziału serii [%s, %s].',
                 $input->value, $series->getMinValue(), $series->getMaxValue(),

@@ -2,8 +2,8 @@
 
 namespace App\EventListener;
 
-use App\Exception\ValidationProblemException;
 use App\Http\ProblemResponse;
+use App\Http\ValidationErrors;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -13,8 +13,6 @@ use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
-use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 // Priorytet niższy niż listener Security (1), który zamienia AccessDeniedException
 // na 401/403, ale wyższy niż domyślny ErrorListener Symfony (-128).
@@ -35,19 +33,11 @@ final class ApiExceptionListener
         $errors = [];
         $headers = [];
 
-        if ($exception instanceof ValidationProblemException) {
-            $status = 422;
-            $detail = 'Dane nie spełniają reguł walidacji.';
-            $errors = $exception->getErrors();
-        } elseif ($exception instanceof HttpExceptionInterface) {
+        if ($exception instanceof HttpExceptionInterface) {
             $status = $exception->getStatusCode();
             $headers = $exception->getHeaders();
-            $detail = $this->describe($exception, $status);
-            $previous = $exception->getPrevious();
-            if ($previous instanceof ValidationFailedException) {
-                $detail = 'Dane nie spełniają reguł walidacji.';
-                $errors = $this->violationsToErrors($previous->getViolations());
-            }
+            $errors = ValidationErrors::fromException($exception);
+            $detail = $errors ? 'Dane nie spełniają reguł walidacji.' : $this->describe($exception, $status);
         } elseif ($exception instanceof AuthenticationException) {
             $status = 401;
             $detail = 'Wymagane uwierzytelnienie.';
@@ -74,19 +64,5 @@ final class ApiExceptionListener
             $status >= 500 => 'Wystąpił błąd serwera.',
             default => $exception->getMessage(),
         };
-    }
-
-    /** @return list<array{field: string, message: string}> */
-    private function violationsToErrors(ConstraintViolationListInterface $violations): array
-    {
-        $errors = [];
-        foreach ($violations as $violation) {
-            $errors[] = [
-                'field' => $violation->getPropertyPath() ?: '(body)',
-                'message' => (string) $violation->getMessage(),
-            ];
-        }
-
-        return $errors;
     }
 }

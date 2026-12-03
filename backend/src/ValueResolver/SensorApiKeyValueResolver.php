@@ -32,6 +32,8 @@ final class SensorApiKeyValueResolver implements ValueResolverInterface
             throw new UnauthorizedHttpException('ApiKey', 'Nieprawidłowy klucz API czujnika.');
         }
 
+        $request->attributes->set('sensorId', $sensor->getId());
+
         return [$sensor];
     }
 }

@@ -20,8 +20,11 @@ import { lineDashFor, pointStyleFor } from '../lib/seriesStyle'
 import { formatDateTime, formatWithUnit } from './format'
 
 ChartJS.register(LineElement, PointElement, LinearScale, TimeScale, Tooltip, Legend)
-ChartJS.defaults.color = '#a8b5c2'
-ChartJS.defaults.borderColor = '#2e3843'
+const SCREEN_COLORS = { text: '#a8b5c2', grid: '#2e3843' }
+const PRINT_COLORS = { text: '#000000', grid: '#c4c4c4' }
+
+ChartJS.defaults.color = SCREEN_COLORS.text
+ChartJS.defaults.borderColor = SCREEN_COLORS.grid
 ChartJS.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 
 interface Point {
@@ -49,6 +52,34 @@ function applyHighlight(chart: ChartJS<'line', Point[]>, { highlighted, timestam
   const anchor = active[0]?.element
   chart.tooltip?.setActiveElements(active, { x: anchor?.x ?? 0, y: anchor?.y ?? 0 })
   chart.update()
+}
+
+function applyColors(chart: ChartJS<'line', Point[]>, colors: typeof SCREEN_COLORS): void {
+  chart.options.color = colors.text
+  chart.options.borderColor = colors.grid
+  for (const scale of Object.values(chart.options.scales ?? {})) {
+    if (!scale) {
+      continue
+    }
+    if ('ticks' in scale && scale.ticks) {
+      scale.ticks.color = colors.text
+    }
+    if ('grid' in scale && scale.grid) {
+      scale.grid.color = colors.grid
+    }
+    if ('border' in scale && scale.border) {
+      scale.border.color = colors.grid
+    }
+    if ('title' in scale && scale.title) {
+      scale.title.color = colors.text
+    }
+  }
+  const legend = chart.options.plugins?.legend
+  if (legend?.labels) {
+    legend.labels.color = colors.text
+  }
+  chart.resize()
+  chart.update('none')
 }
 
 interface TimeChartProps {
@@ -134,14 +165,19 @@ export function TimeChart({ series, styleIndex, measurements, highlighted, onPoi
             tooltipFormat: 'dd MMM yyyy, HH:mm',
             displayFormats: { minute: 'HH:mm', hour: 'HH:mm', day: 'd MMM', week: 'd MMM', month: 'LLL yyyy' },
           },
-          ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 16 },
+          ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 16, color: SCREEN_COLORS.text },
+          grid: { color: SCREEN_COLORS.grid },
+          border: { color: SCREEN_COLORS.grid },
         },
         y: {
-          title: { display: true, text: 'Wartość' },
+          title: { display: true, text: 'Wartość', color: SCREEN_COLORS.text },
+          ticks: { color: SCREEN_COLORS.text },
+          grid: { color: SCREEN_COLORS.grid },
+          border: { color: SCREEN_COLORS.grid },
         },
       },
       plugins: {
-        legend: { position: 'bottom', labels: { usePointStyle: true, boxHeight: 8, padding: 16 } },
+        legend: { position: 'bottom', labels: { usePointStyle: true, boxHeight: 8, padding: 16, color: SCREEN_COLORS.text } },
         tooltip: {
           usePointStyle: true,
           callbacks: {
@@ -163,6 +199,30 @@ export function TimeChart({ series, styleIndex, measurements, highlighted, onPoi
       applyHighlight(chart, highlightRef.current)
     }
   }, [highlighted, timestamps])
+
+  useEffect(() => {
+    const print = window.matchMedia('print')
+    let printing = false
+    const setPrinting = (next: boolean) => {
+      const chart = chartRef.current
+      if (!chart || printing === next) {
+        return
+      }
+      printing = next
+      applyColors(chart, next ? PRINT_COLORS : SCREEN_COLORS)
+    }
+    const handleBeforePrint = () => setPrinting(true)
+    const handleAfterPrint = () => setPrinting(false)
+    const handleMediaChange = (event: MediaQueryListEvent) => setPrinting(event.matches)
+    window.addEventListener('beforeprint', handleBeforePrint)
+    window.addEventListener('afterprint', handleAfterPrint)
+    print.addEventListener('change', handleMediaChange)
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint)
+      window.removeEventListener('afterprint', handleAfterPrint)
+      print.removeEventListener('change', handleMediaChange)
+    }
+  }, [])
 
   const description = useMemo(() => {
     if (measurements.length === 0) {

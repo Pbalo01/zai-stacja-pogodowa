@@ -15,6 +15,15 @@ import { describeRange, inputToIso, presetRange, rangeError, type TimeRange } fr
 
 const MOBILE_QUERY = '(max-width: 52rem)'
 
+function printRangeLabel(range: TimeRange): string {
+  const from = inputToIso(range.from)
+  const to = inputToIso(range.to)
+  if (!from && !to) {
+    return 'wszystkie pomiary'
+  }
+  return `od ${from ? formatDateTime(from) : 'początku'} do ${to ? formatDateTime(to) : 'teraz'}`
+}
+
 interface FiltersToggle {
   mobile: boolean
   open: boolean
@@ -142,7 +151,15 @@ export function HomePage() {
 
   return (
     <>
-      <h1>Pomiary</h1>
+      <div className="page-header">
+        <h1>Pomiary</h1>
+        <button type="button" className="button button-secondary" onClick={() => window.print()}>
+          Drukuj
+        </button>
+      </div>
+      <p className="print-summary">
+        Zakres czasu: {printRangeLabel(range)}. Widoczne serie: {visibleSeries.length > 0 ? visibleSeries.map((s) => s.name).join(', ') : 'brak'}.
+      </p>
       <div className="dashboard">
         <aside className="sidebar" aria-labelledby="filters-heading">
           <details
